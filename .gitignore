@@ -1,7 +1,7 @@
 .build/
 .swiftpm/
 ProtsApp.app/
-ProtsApp-1.0.dmg
+*.dmg
 .DS_Store
 *.sqlite
 *.sqlite-wal

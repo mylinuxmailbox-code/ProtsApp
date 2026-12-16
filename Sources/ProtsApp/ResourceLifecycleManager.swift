@@ -124,6 +124,7 @@ public final class ResourceLifecycleManager: ObservableObject {
     private var memoryPressureSource: DispatchSourceMemoryPressure?
     private var idlePruneTimer: DispatchSourceTimer?
     private var backgroundEnteredAt: Date?
+    private var isInFullScreenTransition: Bool = false
     private var thermalObserver: NSObjectProtocol?
     private var powerModeObserver: NSObjectProtocol?
     private var windowObservers: [NSObjectProtocol] = []
@@ -190,8 +191,55 @@ public final class ResourceLifecycleManager: ObservableObject {
         ) { [weak self, weak window] _ in
             Task { @MainActor [weak self, weak window] in
                 guard let self, let window else { return }
-                let visible = window.isVisible && !window.isMiniaturized && window.occlusionState.contains(.visible)
+                // Never throttle during macOS fullscreen transitions (prevents video call cut / white screen).
+                guard !self.isInFullScreenTransition else { return }
+                let isFullScreen = window.styleMask.contains(.fullScreen)
+                let visible = isFullScreen || (window.isVisible && !window.isMiniaturized && window.occlusionState.contains(.visible))
                 self.applyVisibility(visible)
+            }
+        }
+
+        let willEnterFS = center.addObserver(
+            forName: NSWindow.willEnterFullScreenNotification,
+            object: window,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.isInFullScreenTransition = true
+                self?.applyVisibility(true)
+            }
+        }
+
+        let didEnterFS = center.addObserver(
+            forName: NSWindow.didEnterFullScreenNotification,
+            object: window,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.isInFullScreenTransition = false
+                self?.applyVisibility(true)
+            }
+        }
+
+        let willExitFS = center.addObserver(
+            forName: NSWindow.willExitFullScreenNotification,
+            object: window,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.isInFullScreenTransition = true
+                self?.applyVisibility(true)
+            }
+        }
+
+        let didExitFS = center.addObserver(
+            forName: NSWindow.didExitFullScreenNotification,
+            object: window,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.isInFullScreenTransition = false
+                self?.applyVisibility(true)
             }
         }
 
@@ -221,8 +269,9 @@ public final class ResourceLifecycleManager: ObservableObject {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
-                self?.applyVisibility(false)
-                self?.onWindowWillClose?()
+                guard let self, !self.isInFullScreenTransition else { return }
+                self.applyVisibility(false)
+                self.onWindowWillClose?()
             }
         }
 
@@ -236,7 +285,7 @@ public final class ResourceLifecycleManager: ObservableObject {
             }
         }
 
-        windowObservers = [occlusionObs, miniObs, deminiObs, closeObs, keyObs]
+        windowObservers = [occlusionObs, willEnterFS, didEnterFS, willExitFS, didExitFS, miniObs, deminiObs, closeObs, keyObs]
     }
 
     private func applyVisibility(_ isVisibleAndUnoccluded: Bool) {

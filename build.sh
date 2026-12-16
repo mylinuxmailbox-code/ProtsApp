@@ -3,8 +3,8 @@ set -euo pipefail
 
 APP_NAME="ProtsApp"
 BUNDLE_ID="com.protsapp.desktop"
-VERSION="1.0.0"
-BUILD_NUMBER="1"
+VERSION="1.1.0"
+BUILD_NUMBER="2"
 MIN_MACOS="14.0"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

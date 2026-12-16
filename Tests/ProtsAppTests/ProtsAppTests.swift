@@ -185,6 +185,7 @@ struct ProtsAppTests {
     // MARK: - Performance Tweaks Profiles & Scripts
 
     @Test("PerformanceTweaks generates Off, Balanced, and Aggressive CSS and JS scripts")
+    @MainActor
     func performanceTweaksProfiles() {
         let offCSS = PerformanceTweaks.css(for: .configuration(for: .off))
         #expect(offCSS.isEmpty)
@@ -201,6 +202,9 @@ struct ProtsAppTests {
         #expect(PerformanceTweaks.backgroundThrottleScript(throttled: true).contains("true"))
         #expect(PerformanceTweaks.backgroundThrottleScript(throttled: false).contains("false"))
         #expect(PerformanceTweaks.memoryTrimScript().contains("__protsAppTrimMediaCaches"))
+        let userScript = PerformanceTweaks.makeUserScript(config: .safeDefault)
+        #expect(userScript.source.contains("fullscreenElement"))
+        #expect(userScript.source.contains("hasPlayingVideo"))
     }
 
     // MARK: - Resource Lifecycle Manager

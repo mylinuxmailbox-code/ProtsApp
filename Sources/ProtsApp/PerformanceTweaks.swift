@@ -226,7 +226,10 @@ public enum PerformanceTweaks {
                 };
 
                 window.__protsAppSetBackgroundThrottled = function(isThrottled) {
-                    throttled = Boolean(isThrottled);
+                    // Never throttle rAF during fullscreen or active video calls.
+                    const inFullScreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+                    const hasPlayingVideo = Array.from(document.querySelectorAll('video')).some(function(v) { return !v.paused && v.readyState >= 2; });
+                    throttled = Boolean(isThrottled) && !inFullScreen && !hasPlayingVideo;
                     if (!throttled && pendingCallbacks.length > 0) {
                         const queued = pendingCallbacks.splice(0, pendingCallbacks.length);
                         for (let i = 0; i < queued.length; i++) {
